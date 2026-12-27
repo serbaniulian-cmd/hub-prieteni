@@ -28,6 +28,11 @@ dialog{width:min(92vw,420px);box-sizing:border-box;border:0;border-radius:24px;b
 
 <section id="home" hidden><h1>Bună!</h1><div class="s" id="me"></div>
 <div class="c" id="open"><div><b>📄 Documente</b><span class="s" id="next">niciun termen</span></div><div class="d">›</div></div>
+<a class="c" href="facturi.html" style="color:inherit;text-decoration:none"><b>🧾 Facturi</b><span class="d">›</span></a>
+<a class="c" href="masina.html" style="color:inherit;text-decoration:none"><b>🚗 Mașină</b><span class="d">›</span></a>
+<a class="c" href="crm.html" style="color:inherit;text-decoration:none"><b>👥 Mini-CRM</b><span class="d">›</span></a>
+<a class="c" href="bursa.html" style="color:inherit;text-decoration:none"><b>📈 Bursa</b><span class="d">›</span></a>
+<a class="c" href="bonuri.html" style="color:inherit;text-decoration:none"><b>🛒 Bonuri</b><span class="d">›</span></a>
 <button class="l out">Ieșire</button><button class="l" id="wipe">Șterge contul</button></section>
 
 <section id="docs" hidden><button id="back" class="l" style="width:auto;padding:0">‹ Hub</button><h1>Documente</h1><div id="list"></div><button id="add" class="p">+ Adaugă</button></section>
@@ -53,7 +58,7 @@ $("signup").onclick=function(){if(!$("f").reportValidity())return;say("");auth.c
 $("forgot").onclick=function(){var e=$("em").value.trim();if(!e)return say("Scrie întâi emailul.");auth.sendPasswordResetEmail(e).then(function(){say("Dacă există contul, primești un email de resetare.")}).catch(fail)};
 $("again").onclick=function(){mail().catch(fail)};
 $("done").onclick=function(){var u=auth.currentUser;u.reload().then(function(){return u.getIdToken(true)}).then(function(){enter(auth.currentUser)}).catch(fail)};
-[].forEach.call(document.getElementsByClassName("out"),function(b){b.onclick=function(){auth.signOut()}});
+[].forEach.call(document.getElementsByClassName("out"),function(b){b.onclick=function(){localStorage.removeItem("hubUid");auth.signOut()}});
 function days(d){var t=new Date();return Math.round((Date.parse(d)-Date.UTC(t.getFullYear(),t.getMonth(),t.getDate()))/864e5)}
 function left(n){return n<0?"expirat":n===0?"azi":n===1?"o zi":n+" zile"}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return "&#"+c.charCodeAt(0)+";"})}
@@ -63,7 +68,7 @@ function draw(){var a=Object.values(I).sort(function(a,b){return a.e<b.e?-1:1});
 function enter(u){
  if(!u.emailVerified){say("");return show("verify")}
  var r=db.collection("users").doc(u.uid).collection("data").doc("documente");say("se verifică accesul…");
- function ok(){ref=r;say("");$("me").textContent=u.email;show("home");if(off)off();off=r.onSnapshot(function(s){I=s.exists?s.data().items||{}:{};draw()},fail)}
+ function ok(){ref=r;try{localStorage.setItem("hubUid",u.uid)}catch(e){}say("");$("me").textContent=u.email;show("home");if(off)off();off=r.onSnapshot(function(s){I=s.exists?s.data().items||{}:{};draw()},fail)}
  r.get().then(ok).catch(function(e){if(e.code==="permission-denied"){$("who").textContent=u.email;say("");show("denied")}else if(e.code==="unavailable")ok();else fail(e)})}
 auth.onAuthStateChanged(function(u){if(off){off();off=null}ref=null;I={};draw();$("pw").value="";if(u)enter(u);else{say("");show("login")}});
 function save(id,v){var o={items:{}};o.items[id]=v;ref.set(o,{merge:true}).catch(fail)}
@@ -76,6 +81,6 @@ $("wipe").onclick=function(){var b=this;if(b.textContent==="Șterge contul"){b.t
  var u=auth.currentUser,age=Date.now()-Date.parse(u.metadata.lastSignInTime);
  if(age>3e5)return say("Ca să ștergi contul: Ieșire, conectează-te din nou și repetă în 5 minute.");
  if(!navigator.onLine)return say("Ai nevoie de internet.");
- if(off){off();off=null}ref.delete().then(function(){return u.delete()}).catch(fail)};
+ if(off){off();off=null}var col=ref.parent;Promise.all(["documente","masina","bursa","facturi2027","bonuri","crm"].map(function(n){return col.doc(n).delete()})).then(function(){Object.keys(localStorage).forEach(function(k){if(k.indexOf("p:"+u.uid)===0||k==="hubUid")localStorage.removeItem(k)});return u.delete()}).catch(fail)};
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
 </script></body></html>

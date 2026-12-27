@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0e0f12"><title>Bonuri</title>
+<style>
+body{margin:0 auto;max-width:480px;padding:calc(env(safe-area-inset-top) + 28px) 22px 120px;background:#0e0f12;color:#f2f3f5;font:17px/1.5 system-ui}
+h1{margin:0}#st,.s{color:#9aa0ab;font-size:14px}
+.c{background:#181a1f;border-radius:24px;padding:22px;margin-top:18px;display:flex;justify-content:space-between;gap:14px;align-items:center}
+.c b{display:block}.d{text-align:right;font-weight:700;color:#c6f432}.d.w{color:#ffb84d}.d.x{color:#ff7b7b}
+button,input,select{font:inherit;border-radius:14px;border:1px solid #333842;background:#181a1f;color:inherit;padding:14px;box-sizing:border-box;color-scheme:dark}
+.p{background:#c6f432;color:#10150a;border:0;font-weight:700}
+#add{position:fixed;right:22px;bottom:calc(env(safe-area-inset-bottom) + 22px);border-radius:99px;padding:16px 24px}
+dialog{width:min(92vw,420px);box-sizing:border-box;border:0;border-radius:24px;background:#14161a;color:inherit;padding:24px}
+label{display:block;margin-top:14px;font-size:14px;color:#9aa0ab}label+*,dialog button{width:100%}dialog button{margin-top:12px}
+textarea{font:13px ui-monospace,monospace;width:100%;box-sizing:border-box;background:#181a1f;color:inherit;border:1px solid #333842;border-radius:14px;padding:10px}.chips{display:flex;gap:10px;margin-top:18px}.chips button.on{background:#c6f432;color:#10150a}h2{font-size:40px;margin:18px 0 0}
+</style></head><body><script>
+/* date separate pentru fiecare cont, și pe telefon, și în Firebase */
+var U="";try{U=window.localStorage.getItem("hubUid")||""}catch(e){}
+if(!U)location.replace("./");
+(function(){var r=window.localStorage,p="p:"+U+":";
+ var api={getItem:function(k){return r.getItem(p+k)},setItem:function(k,v){r.setItem(p+k,v)},removeItem:function(k){r.removeItem(p+k)}};
+ Object.defineProperty(window,"localStorage",{configurable:true,value:new Proxy(api,{get:function(a,k){if(k in a)return a[k];var v=r.getItem(p+String(k));return v===null?undefined:v},set:function(a,k,v){r.setItem(p+String(k),v);return true},deleteProperty:function(a,k){r.removeItem(p+String(k));return true}})})})();
+window.HubAuth={gate:function(auth,go){var done=0;auth.onAuthStateChanged(function(u){if(u&&u.uid===U){if(!done){done=1;go()}}else location.replace("./")})}};
+</script>
+<a href="./" style="display:block;padding:calc(env(safe-area-inset-top) + 12px) 18px 6px;color:#c6f432;font:600 16px system-ui;text-decoration:none">‹ Hub</a>
+
+<h1>Bonuri</h1><div id="st">se încarcă…</div>
+<div class="chips" id="per"><button data-p="1">Azi</button><button data-p="7">7 zile</button><button data-p="m" class="on">Luna</button><button data-p="y">Anul</button></div>
+<h2 id="tot"></h2><div id="list"></div>
+<label id="add" class="p" style="position:fixed;right:22px;bottom:22px;border-radius:99px;padding:16px 24px;width:auto;color:#10150a">+ Scanează<input id="img" type="file" accept="image/*" hidden></label>
+<dialog id="dlg"><b>Verifică bonul</b><label>Data</label><input id="dt" type="date"><label>Text citit (poți corecta)</label><textarea id="tx" rows="10"></textarea><div id="pv" class="s"></div><button class="p" id="ok" type="button">Salvează</button><button id="x" type="button">Renunță</button></dialog>
+<script src="parse.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+<script>
+var F={apiKey:"AIzaSyBOFKl5CMUGFKEA8wxt-YvOuOIJzvgfu6c",authDomain:"hub-prieteni.firebaseapp.com",projectId:"hub-prieteni",storageBucket:"hub-prieteni.firebasestorage.app",messagingSenderId:"1026745942000",appId:"1:1026745942000:web:a28de8b55dfa1915ee2735"};
+var $=function(i){return document.getElementById(i)},I={},ref=null,P="m",cur=null;
+function ls(k){try{return JSON.parse(localStorage.getItem(k))||{}}catch(e){return {}}}
+function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+I=ls("bonuri");
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return "&#"+c.charCodeAt(0)+";"})}
+function nf(n){return n.toLocaleString("ro-RO",{maximumFractionDigits:2})}
+function iso(t){return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")}
+function draw(){var n=new Date(),from=P==="m"?iso(n).slice(0,8)+"01":P==="y"?n.getFullYear()+"-01-01":iso(new Date(n.getFullYear(),n.getMonth(),n.getDate()-(P-1))),m={},tot=0,bons=[];
+ Object.values(I).forEach(function(b){if(b.d<from||b.d>iso(n))return;bons.push(b);b.p.forEach(function(p){var k=p.n.toLowerCase(),a=m[k]||(m[k]={n:p.n,q:0,kg:0,l:0});a.q+=p.q;a.kg+=p.kg;a.l+=p.l;tot+=p.l})});
+ $("tot").textContent=nf(tot)+" lei";
+ $("list").innerHTML=Object.values(m).sort(function(a,b){return b.l-a.l}).map(function(a){return '<div class="c"><div><b>'+esc(a.n)+'</b><span class="s">'+(a.kg?nf(a.kg)+" kg":nf(a.q)+" buc")+'</span></div><div class="d">'+nf(a.l)+' lei</div></div>'}).join("")
+ +bons.sort(function(a,b){return a.d<b.d?1:-1}).map(function(b){return '<div class="c" data-id="'+b.id+'"><span class="s">Bon '+b.d.split("-").reverse().join(".")+' · '+nf(b.t)+' lei</span><button class="rm">Șterge</button></div>'}).join("")||'<p class="s">Niciun bon în perioada asta.</p>'}
+function send(id){var o={items:{}};o.items[id]=I[id]||firebase.firestore.FieldValue.delete();ref.set(o,{merge:true}).catch(function(){var q=ls("bonPend");q[id]=1;put("bonPend",q);$("st").textContent="salvat doar pe acest telefon"})}
+function push(id){put("bonuri",I);draw();if(ref)send(id);else{var q=ls("bonPend");q[id]=1;put("bonPend",q)}}
+function preview(){cur=parseBon($("tx").value);var s=cur.p.reduce(function(a,p){return a+p.l},0);
+ $("pv").innerHTML=cur.p.map(function(p){return esc(p.n)+" — "+nf(p.q)+(p.u==="KG"?" kg":" buc")+" — "+nf(p.l)+" lei"}).join("<br>")+"<br><b>"+(cur.total&&Math.abs(cur.total-s)<0.011?"✅ totalul se potrivește: ":"⚠️ verifică, suma produselor: ")+nf(s)+" lei</b>"}
+$("tx").oninput=preview;
+$("img").onchange=async function(){var f=this.files[0];this.value="";if(!f)return;$("st").textContent="citesc bonul… (10–30 secunde)";
+ try{if(!window.Tesseract)await new Promise(function(ok,no){var s=document.createElement("script");s.src="/bonuri/ocr/tesseract.min.js";s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+  var w=await Tesseract.createWorker("ron",1,{workerPath:"/bonuri/ocr/worker.min.js",corePath:"/bonuri/ocr/tesseract-core-simd-lstm.wasm.js",langPath:"/bonuri/ocr",workerBlobURL:false}),r=await w.recognize(f);await w.terminate();$("tx").value=r.data.text;preview();$("dt").value=cur.date||iso(new Date());$("dlg").showModal();$("st").textContent=""}
+ catch(e){$("st").textContent="Nu am putut citi bonul. Deschide o dată aplicația cu internet și mai încearcă."}};
+$("ok").onclick=function(){if(!cur.p.length)return;var t=Math.round(cur.p.reduce(function(a,p){return a+p.l},0)*100)/100,d=$("dt").value||iso(new Date()),id="b"+d.replace(/-/g,"")+"_"+Math.round(t*100);I[id]={id:id,d:d,t:t,p:cur.p};$("dlg").close();push(id)};
+$("x").onclick=function(){$("dlg").close()};
+$("per").onclick=function(e){if(!e.target.dataset.p)return;P=e.target.dataset.p;[].forEach.call(this.children,function(b){b.className=b===e.target?"on":""});draw()};
+$("list").onclick=function(e){if(!e.target.classList.contains("rm"))return;if(e.target.textContent!=="Sigur?"){e.target.textContent="Sigur?";return}var id=e.target.closest(".c").dataset.id;delete I[id];push(id)};
+draw();
+addEventListener("DOMContentLoaded",function(){
+ if(!window.firebase){$("st").textContent="offline";return}
+ firebase.initializeApp(F);var db=firebase.firestore();db.enablePersistence({synchronizeTabs:true}).catch(function(){});
+ function go(){ref=db.collection("users").doc(U).collection("data").doc("bonuri");var q=ls("bonPend");localStorage.removeItem("bonPend");Object.keys(q).forEach(send);
+  ref.onSnapshot({includeMetadataChanges:true},function(s){if(s.exists){I=s.data().items||{};put("bonuri",I);draw()}$("st").textContent=s.metadata.fromCache||s.metadata.hasPendingWrites?"salvat pe telefon":"sincronizat ✓"},function(e){ref=null;$("st").textContent="fără sincronizare ("+e.code+")"})}
+ if(window.HubAuth)HubAuth.gate(firebase.auth(),go,"Bonuri");else go()});
+if("serviceWorker" in navigator)Promise.resolve().catch(function(){});
+</script></body></html>
