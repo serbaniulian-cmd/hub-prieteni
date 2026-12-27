@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0e0f12"><title>Hub</title>
+<style>
+body{margin:0 auto;max-width:480px;padding:calc(env(safe-area-inset-top) + 32px) 22px 60px;background:#0e0f12;color:#f2f3f5;font:17px/1.5 system-ui}
+h1{margin:0 0 6px}.s{color:#9aa0ab;font-size:14px}[hidden]{display:none!important}
+input,select,button{width:100%;box-sizing:border-box;font:inherit;padding:15px;margin-top:12px;border-radius:14px;border:1px solid #333842;background:#181a1f;color:inherit;color-scheme:dark}
+.p{background:#c6f432;color:#10150a;border:0;font-weight:700}.l{background:none;border:0;color:#9aa0ab;text-decoration:underline}
+.c{background:#181a1f;border-radius:24px;padding:24px 22px;margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:14px}
+.c b{display:block}.d{font-weight:700;color:#c6f432;text-align:right}.w{color:#ffb84d}.x{color:#ff7b7b}
+label{display:block;margin-top:14px;font-size:14px;color:#9aa0ab}
+dialog{width:min(92vw,420px);box-sizing:border-box;border:0;border-radius:24px;background:#14161a;color:inherit;padding:24px}
+</style></head><body>
+<p id="msg" class="s" role="status">se încarcă…</p>
+
+<section id="login" hidden>
+<h1>Hub</h1><div class="s">Acces pe invitație.</div>
+<button id="google">Continuă cu Google</button>
+<form id="f"><input id="em" type="email" placeholder="Email" autocomplete="username" required><input id="pw" type="password" placeholder="Parolă (minim 6)" autocomplete="current-password" minlength="6" required>
+<button class="p">Intră</button></form>
+<button id="signup">Creează cont nou</button><button id="forgot" class="l">Am uitat parola</button>
+<p class="s">Se salvează emailul și ce adaugi tu în aplicație. Ceilalți utilizatori nu văd datele tale; administratorul proiectului le poate vedea tehnic. Îți poți șterge oricând contul.</p>
+</section>
+
+<section id="verify" hidden><h1>Confirmă emailul</h1><p>Ți-am trimis un link. Deschide-l (verifică și Spam), apoi revino.</p>
+<button id="done" class="p">Am confirmat</button><button id="again">Trimite din nou</button><button class="l out">Ieșire</button></section>
+
+<section id="denied" hidden><h1>Nu ești pe listă</h1><p>Cere administratorului să adauge adresa <b id="who"></b>.</p><button class="p" onclick="location.reload()">Încearcă din nou</button><button class="l out">Ieșire</button></section>
+
+<section id="home" hidden><h1>Bună!</h1><div class="s" id="me"></div>
+<div class="c" id="open"><div><b>📄 Documente</b><span class="s" id="next">niciun termen</span></div><div class="d">›</div></div>
+<button class="l out">Ieșire</button><button class="l" id="wipe">Șterge contul</button></section>
+
+<section id="docs" hidden><button id="back" class="l" style="width:auto;padding:0">‹ Hub</button><h1>Documente</h1><div id="list"></div><button id="add" class="p">+ Adaugă</button></section>
+
+<dialog id="dlg"><form id="df"><label>Denumire</label><input id="n" required><label>Categorie</label><select id="k"><option>Act</option><option>Poliță</option><option>Garanție</option><option>Abonament</option><option>Altele</option></select><label>Expiră la</label><input id="e" type="date" required>
+<button class="p">Salvează</button><button type="button" id="del">Șterge</button><button type="button" id="x">Închide</button></form></dialog>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+var $=function(i){return document.getElementById(i)};
+firebase.initializeApp({apiKey:"AIzaSyBOFKl5CMUGFKEA8wxt-YvOuOIJzvgfu6c",authDomain:"hub-prieteni.firebaseapp.com",projectId:"hub-prieteni",storageBucket:"hub-prieteni.firebasestorage.app",messagingSenderId:"1026745942000",appId:"1:1026745942000:web:a28de8b55dfa1915ee2735"});
+var auth=firebase.auth(),db=firebase.firestore(),ref=null,off=null,I={},cur=null;
+auth.languageCode="ro";db.enablePersistence({synchronizeTabs:true}).catch(function(){});
+function say(t){$("msg").textContent=t||""}
+function show(id){["login","verify","denied","home","docs"].forEach(function(s){$(s).hidden=s!==id})}
+function fail(e){var m={"auth/invalid-credential":"Email sau parolă greșite.","auth/invalid-login-credentials":"Email sau parolă greșite.","auth/email-already-in-use":"Există deja un cont cu acest email.","auth/popup-blocked":"Fereastra Google a fost blocată. Deschide pagina în Safari.","auth/popup-closed-by-user":"Conectare anulată.","auth/too-many-requests":"Prea multe încercări. Așteaptă puțin.","auth/network-request-failed":"Nu există conexiune.","auth/requires-recent-login":"Ieși, conectează-te din nou și repetă."};say(m[e.code]||"Eroare: "+(e.code||e.message))}
+function mail(){return auth.currentUser.sendEmailVerification().then(function(){say("Email trimis.")})}
+$("google").onclick=function(){say("");auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(fail)};
+$("f").onsubmit=function(v){v.preventDefault();say("");auth.signInWithEmailAndPassword($("em").value.trim(),$("pw").value).catch(fail)};
+$("signup").onclick=function(){if(!$("f").reportValidity())return;say("");auth.createUserWithEmailAndPassword($("em").value.trim(),$("pw").value).then(mail).catch(fail)};
+$("forgot").onclick=function(){var e=$("em").value.trim();if(!e)return say("Scrie întâi emailul.");auth.sendPasswordResetEmail(e).then(function(){say("Dacă există contul, primești un email de resetare.")}).catch(fail)};
+$("again").onclick=function(){mail().catch(fail)};
+$("done").onclick=function(){var u=auth.currentUser;u.reload().then(function(){return u.getIdToken(true)}).then(function(){enter(auth.currentUser)}).catch(fail)};
+[].forEach.call(document.getElementsByClassName("out"),function(b){b.onclick=function(){auth.signOut()}});
+function days(d){var t=new Date();return Math.round((Date.parse(d)-Date.UTC(t.getFullYear(),t.getMonth(),t.getDate()))/864e5)}
+function left(n){return n<0?"expirat":n===0?"azi":n===1?"o zi":n+" zile"}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return "&#"+c.charCodeAt(0)+";"})}
+function draw(){var a=Object.values(I).sort(function(a,b){return a.e<b.e?-1:1});
+ $("next").textContent=a.length?a[0].n+" · "+left(days(a[0].e)):"niciun termen";
+ $("list").innerHTML=a.map(function(x){var d=days(x.e);return '<div class="c" data-id="'+x.id+'"><div><b>'+esc(x.n)+'</b><span class="s">'+esc(x.k)+" · "+x.e.split("-").reverse().join(".")+'</span></div><div class="d'+(d<0?" x":d<=30?" w":"")+'">'+left(d)+"</div></div>"}).join("")||'<p class="s">Nimic încă.</p>'}
+function enter(u){
+ if(!u.emailVerified){say("");return show("verify")}
+ var r=db.collection("users").doc(u.uid).collection("data").doc("documente");say("se verifică accesul…");
+ function ok(){ref=r;say("");$("me").textContent=u.email;show("home");if(off)off();off=r.onSnapshot(function(s){I=s.exists?s.data().items||{}:{};draw()},fail)}
+ r.get().then(ok).catch(function(e){if(e.code==="permission-denied"){$("who").textContent=u.email;say("");show("denied")}else if(e.code==="unavailable")ok();else fail(e)})}
+auth.onAuthStateChanged(function(u){if(off){off();off=null}ref=null;I={};draw();$("pw").value="";if(u)enter(u);else{say("");show("login")}});
+function save(id,v){var o={items:{}};o.items[id]=v;ref.set(o,{merge:true}).catch(fail)}
+function edit(x){cur=x;$("n").value=x?x.n:"";$("k").value=x?x.k:"Act";$("e").value=x?x.e:"";$("del").hidden=!x;$("del").textContent="Șterge";$("dlg").showModal()}
+$("open").onclick=function(){show("docs")};$("back").onclick=function(){show("home")};$("add").onclick=function(){edit(null)};$("x").onclick=function(){$("dlg").close()};
+$("list").onclick=function(v){var c=v.target.closest(".c");if(c)edit(I[c.dataset.id])};
+$("df").onsubmit=function(v){v.preventDefault();var id=cur?cur.id:"d"+Date.now().toString(36);$("dlg").close();save(id,{id:id,n:$("n").value.trim(),k:$("k").value,e:$("e").value})};
+$("del").onclick=function(){if(this.textContent==="Șterge"){this.textContent="Apasă iar ca să ștergi";return}$("dlg").close();save(cur.id,firebase.firestore.FieldValue.delete())};
+$("wipe").onclick=function(){var b=this;if(b.textContent==="Șterge contul"){b.textContent="Apasă iar: se șterge definitiv";return}
+ var u=auth.currentUser,age=Date.now()-Date.parse(u.metadata.lastSignInTime);
+ if(age>3e5)return say("Ca să ștergi contul: Ieșire, conectează-te din nou și repetă în 5 minute.");
+ if(!navigator.onLine)return say("Ai nevoie de internet.");
+ if(off){off();off=null}ref.delete().then(function(){return u.delete()}).catch(fail)};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
+</script></body></html>
