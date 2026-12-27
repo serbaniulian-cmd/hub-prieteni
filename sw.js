@@ -1,5 +1,5 @@
 // Mașină: deschidere fără internet (pagina, iconița, Firebase și hub-auth.js)
-const C = "prieteni-v3";
+const C = "prieteni-v4";
 const FIRE = "https://www.gstatic.com/firebasejs/10.12.2/";
 const ASSETS = ["./", "index.html", "facturi.html", "masina.html", "bursa.html", "bonuri.html", "crm.html", "parse.js", 
   FIRE + "firebase-app-compat.js", FIRE + "firebase-firestore-compat.js", FIRE + "firebase-auth-compat.js"];
